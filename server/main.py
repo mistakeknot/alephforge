@@ -166,6 +166,7 @@ async def _generate_worker_tokens(
     kv_bits: int | None = None,
     kv_group_size: int = 64,
     quality_samples: list[float] | None = None,
+    enable_thinking: bool = False,
 ) -> AsyncGenerator[str, None]:
     """Yield SSE tokens from the Metal worker subprocess."""
     chunk = ChatCompletionChunk(model=model)
@@ -183,6 +184,7 @@ async def _generate_worker_tokens(
         temperature=temperature,
         kv_bits=kv_bits,
         kv_group_size=kv_group_size,
+        enable_thinking=enable_thinking,
     )
 
     def _next_token():
@@ -314,6 +316,7 @@ async def _generate_with_probe_prefix(
     kv_bits: int | None = None,
     kv_group_size: int = 64,
     quality_samples: list[float] | None = None,
+    enable_thinking: bool = False,
 ) -> AsyncGenerator[str, None]:
     """Yield probe tokens first, then continue generating the rest."""
     chunk = ChatCompletionChunk(model=model)
@@ -335,6 +338,7 @@ async def _generate_with_probe_prefix(
             kv_bits=kv_bits,
             kv_group_size=kv_group_size,
             quality_samples=quality_samples,
+            enable_thinking=enable_thinking,
         ):
             yield sse_line
     else:
@@ -508,6 +512,12 @@ async def _chat_completions(request: Request) -> JSONResponse | StreamingRespons
     temperature = body.get("temperature", 0.7)
     kv_bits = body.get("kv_bits")
     kv_group_size = body.get("kv_group_size", 64)
+    raw_enable_thinking = body.get("enable_thinking")
+    if raw_enable_thinking is None and isinstance(
+        body.get("chat_template_kwargs"), dict
+    ):
+        raw_enable_thinking = body["chat_template_kwargs"].get("enable_thinking")
+    enable_thinking = raw_enable_thinking is True
 
     # Track this request in the queue for depth/backpressure visibility
     queue_entry = InferenceRequest(
@@ -574,6 +584,7 @@ async def _chat_completions(request: Request) -> JSONResponse | StreamingRespons
                     messages=messages,
                     probe_tokens=cascade_config.probe_tokens,
                     temperature=temperature,
+                    enable_thinking=enable_thinking,
                 ),
             )
 
@@ -626,6 +637,7 @@ async def _chat_completions(request: Request) -> JSONResponse | StreamingRespons
                     kv_bits=kv_bits,
                     kv_group_size=kv_group_size,
                     quality_samples=quality_samples,
+                    enable_thinking=enable_thinking,
                 )
                 break
 
@@ -694,6 +706,7 @@ async def _chat_completions(request: Request) -> JSONResponse | StreamingRespons
                 kv_bits=kv_bits,
                 kv_group_size=kv_group_size,
                 quality_samples=quality_samples,
+                enable_thinking=enable_thinking,
             )
     else:
         # No cascade — direct generation
@@ -706,6 +719,7 @@ async def _chat_completions(request: Request) -> JSONResponse | StreamingRespons
             kv_bits=kv_bits,
             kv_group_size=kv_group_size,
             quality_samples=quality_samples,
+            enable_thinking=enable_thinking,
         )
 
     # Dequeue: request is being served
