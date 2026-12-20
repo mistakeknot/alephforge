@@ -59,6 +59,67 @@ class WorkerResponse:
 
 
 # ---------------------------------------------------------------------------
+# Chat template formatting
+# ---------------------------------------------------------------------------
+
+
+def _apply_chat_template(
+    tokenizer: Any,
+    messages: list[dict[str, Any]],
+    *,
+    tokenize: bool = False,
+    add_generation_prompt: bool = True,
+    enable_thinking: bool = False,
+    **kwargs: Any,
+) -> str:
+    """Apply ``tokenizer.apply_chat_template`` with thinking disabled by default.
+
+    Defaults to ``enable_thinking=False`` so reasoning-capable local models
+    (e.g. Qwen3.6) do not burn latency and token budgets on thinking traces
+    unless explicitly requested.  Falls back cleanly without ``enable_thinking``
+    ONLY on ``TypeError`` when the tokenizer's ``apply_chat_template`` signature
+    rejects ``enable_thinking``, preserving ``tokenize``,
+    ``add_generation_prompt``, and any extra kwargs.
+    """
+    call_kwargs: dict[str, Any] = {
+        "tokenize": tokenize,
+        "add_generation_prompt": add_generation_prompt,
+        **kwargs,
+    }
+    try:
+        return tokenizer.apply_chat_template(
+            messages,
+            enable_thinking=enable_thinking,
+            **call_kwargs,
+        )
+    except TypeError as exc:
+        if "enable_thinking" not in str(exc):
+            raise
+        return tokenizer.apply_chat_template(messages, **call_kwargs)
+
+
+def _format_chat_prompt(
+    tokenizer: Any,
+    messages: list[dict[str, Any]],
+    *,
+    enable_thinking: bool = False,
+) -> str:
+    """Render chat messages into a prompt string with plain-text fallback."""
+    try:
+        return _apply_chat_template(
+            tokenizer,
+            messages,
+            tokenize=False,
+            add_generation_prompt=True,
+            enable_thinking=enable_thinking,
+        )
+    except Exception:
+        return "\n".join(
+            f"{m.get('role', 'user')}: {m.get('content', '')}" for m in messages
+        )
+
+
+# ---------------------------------------------------------------------------
 # Subprocess entry-point
 # ---------------------------------------------------------------------------
 
@@ -177,6 +238,7 @@ def _worker_loop(
             prompt = request.payload.get("prompt", "")
             probe_tokens = request.payload.get("probe_tokens", 3)
             temperature = request.payload.get("temperature", 0.7)
+            enable_thinking = request.payload.get("enable_thinking", False) is True
 
             if not model_name or (not prompt and not messages):
                 resp_queue.put(
@@ -192,17 +254,11 @@ def _worker_loop(
             if messages and not prompt:
                 engine._ensure_loaded(model_name)
                 _, tokenizer = engine._models[model_name]
-                try:
-                    prompt = tokenizer.apply_chat_template(
-                        messages,
-                        tokenize=False,
-                        add_generation_prompt=True,
-                    )
-                except Exception:
-                    prompt = "\n".join(
-                        f"{m.get('role', 'user')}: {m.get('content', '')}"
-                        for m in messages
-                    )
+                prompt = _format_chat_prompt(
+                    tokenizer,
+                    messages,
+                    enable_thinking=enable_thinking,
+                )
 
             try:
                 import mlx.core as local_mx
@@ -257,6 +313,7 @@ def _worker_loop(
             prompt = request.payload.get("prompt", "")
             max_tokens = request.payload.get("max_tokens", 512)
             temperature = request.payload.get("temperature", 0.7)
+            enable_thinking = request.payload.get("enable_thinking", False) is True
 
             if not model_name or (not prompt and not messages):
                 resp_queue.put(
@@ -272,18 +329,11 @@ def _worker_loop(
             if messages and not prompt:
                 engine._ensure_loaded(model_name)
                 _, tokenizer = engine._models[model_name]
-                try:
-                    prompt = tokenizer.apply_chat_template(
-                        messages,
-                        tokenize=False,
-                        add_generation_prompt=True,
-                    )
-                except Exception:
-                    # Fallback: concatenate messages as plain text
-                    prompt = "\n".join(
-                        f"{m.get('role', 'user')}: {m.get('content', '')}"
-                        for m in messages
-                    )
+                prompt = _format_chat_prompt(
+                    tokenizer,
+                    messages,
+                    enable_thinking=enable_thinking,
+                )
 
             try:
                 # Stream tokens back as individual responses.
@@ -646,6 +696,7 @@ class MetalWorker:
         probe_tokens: int = 3,
         temperature: float = 0.7,
         timeout: float = 10.0,
+        enable_thinking: bool = False,
     ) -> WorkerResponse:
         """Probe a model for confidence on the first N tokens.
 
@@ -659,6 +710,7 @@ class MetalWorker:
             "model_name": model_name,
             "probe_tokens": probe_tokens,
             "temperature": temperature,
+            "enable_thinking": enable_thinking,
         }
         if messages is not None:
             payload["messages"] = messages
@@ -685,6 +737,7 @@ class MetalWorker:
         kv_bits: int | None = None,
         kv_group_size: int = 64,
         max_kv_size: int | None = None,
+        enable_thinking: bool = False,
     ) -> Generator[str, None, None]:
         """Stream generated tokens from the Metal subprocess.
 
@@ -704,6 +757,7 @@ class MetalWorker:
                 "model_name": model_name,
                 "max_tokens": max_tokens,
                 "temperature": temperature,
+                "enable_thinking": enable_thinking,
             }
             if messages is not None:
                 payload["messages"] = messages
