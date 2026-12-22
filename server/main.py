@@ -1,4 +1,4 @@
-"""Starlette app factory for interfer inference server."""
+"""Starlette app factory for Alephforge inference server."""
 
 from __future__ import annotations
 
@@ -144,7 +144,7 @@ async def _generate_dry_run_tokens(
 ) -> AsyncGenerator[str, None]:
     """Yield fake SSE tokens for dry-run mode."""
     chunk = ChatCompletionChunk(model=model)
-    tokens = ["Hello", " from", " interfer", "!"]
+    tokens = ["Hello", " from", " Alephforge", "!"]
 
     for token in tokens:
         data = json.dumps(chunk.to_delta_dict(content=token))
@@ -467,8 +467,13 @@ async def _chat_completions(request: Request) -> JSONResponse | StreamingRespons
     shadow_logger: ShadowLogger | None = request.app.state.shadow_logger
 
     # -- Enqueue and track wait time --
-    # Client priority: X-Interfere-Priority header (default 5, lower = higher)
-    client_priority = int(request.headers.get("x-interfer-priority", "5"))
+    # Accept both the original spelling and the documented legacy spelling.
+    priority = request.headers.get("x-alephforge-priority",
+        request.headers.get("x-interfer-priority", request.headers.get("x-interfere-priority", "5")))
+    try:
+        client_priority = int(priority)
+    except ValueError:
+        return JSONResponse({"error": "Invalid priority"}, status_code=400)
     client_priority = max(0, min(10, client_priority))  # clamp to 0-10
 
     request_count["total"] += 1
@@ -691,6 +696,7 @@ async def _chat_completions(request: Request) -> JSONResponse | StreamingRespons
                 },
                 status_code=200,
                 headers={
+                    "X-Alephforge-Cascade": json.dumps(cascade_header),
                     "X-Interfere-Cascade": json.dumps(cascade_header),
                 },
             )
@@ -741,7 +747,7 @@ async def _chat_completions(request: Request) -> JSONResponse | StreamingRespons
         "Connection": "keep-alive",
     }
     if cascade_header:
-        headers["X-Interfere-Cascade"] = json.dumps(cascade_header)
+        headers["X-Alephforge-Cascade"] = headers["X-Interfere-Cascade"] = json.dumps(cascade_header)
 
     return StreamingResponse(
         generator,
@@ -814,7 +820,7 @@ def create_app(
     flashmoe_gguf_lm_head: str = "",
     batch_scheduler: object | None = None,
 ) -> Starlette:
-    """Create the interfer Starlette application.
+    """Create the Alephforge Starlette application.
 
     When *dry_run* is False, a MetalWorker subprocess is spawned on startup
     and shut down on application exit.

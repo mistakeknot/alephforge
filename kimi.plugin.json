@@ -1,5 +1,5 @@
 {
-  "name": "interfer",
+  "name": "alephforge",
   "version": "0.1.1",
   "description": "Local MLX-LM inference server for Apple Silicon. Custom serving layer with priority queuing, thermal-aware scheduling, and experiment hooks for Sylveste/Clavain.",
   "license": "MIT",
@@ -12,17 +12,17 @@
   ],
   "author": "mistakeknot",
   "interface": {
-    "displayName": "interfer",
+    "displayName": "Alephforge",
     "shortDescription": "Local MLX-LM inference server for Apple Silicon. Custom serving layer with priority queuing, thermal-aware scheduling..."
   },
   "mcpServers": {
-    "interfer": {
+    "alephforge": {
       "command": "uv",
       "args": [
         "run",
         "python",
         "-m",
-        "server.mcp"
+        "alephforge.mcp"
       ],
       "cwd": "./"
     }

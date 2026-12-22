@@ -15,7 +15,7 @@ from .main import create_app
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="interfer",
+        prog="alephforge",
         description="Local MLX-LM inference server for Apple Silicon",
     )
     parser.add_argument(

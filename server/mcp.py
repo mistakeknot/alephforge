@@ -1,7 +1,7 @@
-"""MCP server for interfer — exposes health, model listing, and generation to Claude Code.
+"""MCP server for alephforge — exposes health, model listing, and generation to Claude Code.
 
-Launched via: uv run python -m server.mcp
-Declared in .claude-plugin/plugin.json mcpServers.interfer
+Launched via: uv run python -m alephforge.mcp
+Declared in .claude-plugin/plugin.json mcpServers.alephforge
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ INTERFERE_URL = "http://localhost:8421"
 
 
 def _request(method: str, path: str, body: dict | None = None) -> dict:
-    """Make a request to the interfer HTTP server."""
+    """Make a request to the alephforge HTTP server."""
     try:
         if method == "GET":
             r = httpx.get(f"{INTERFERE_URL}{path}", timeout=5.0)
@@ -39,28 +39,28 @@ def handle_request(req: dict) -> dict:
             "result": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "interfer", "version": "0.1.0"},
+                "serverInfo": {"name": "alephforge", "version": "0.1.1"},
             },
         }
 
     if method == "tools/list":
-        return {
+        response = {
             "jsonrpc": "2.0",
             "id": req_id,
             "result": {
                 "tools": [
                     {
-                        "name": "interfer_health",
-                        "description": "Check interfer server health, thermal state, and loaded models",
+                        "name": "alephforge_health",
+                        "description": "Check alephforge server health, thermal state, and loaded models",
                         "inputSchema": {"type": "object", "properties": {}},
                     },
                     {
-                        "name": "interfer_models",
-                        "description": "List loaded models in the interfer Metal subprocess",
+                        "name": "alephforge_models",
+                        "description": "List loaded models in the alephforge Metal subprocess",
                         "inputSchema": {"type": "object", "properties": {}},
                     },
                     {
-                        "name": "interfer_load",
+                        "name": "alephforge_load",
                         "description": "Preload a model into the Metal subprocess",
                         "inputSchema": {
                             "type": "object",
@@ -77,11 +77,19 @@ def handle_request(req: dict) -> dict:
             },
         }
 
+        # Advertise aliases on one server. Do not start a second Metal worker.
+        tools = response["result"]["tools"]
+        tools.extend(dict(t, name=t["name"].replace("alephforge_", "interfer_", 1))
+                     for t in tools.copy())
+        return response
+
     if method == "tools/call":
         tool_name = params.get("name", "")
+        if isinstance(tool_name, str) and tool_name.startswith("interfer_"):
+            tool_name = "alephforge_" + tool_name.removeprefix("interfer_")
         tool_args = params.get("arguments", {})
 
-        if tool_name == "interfer_health":
+        if tool_name == "alephforge_health":
             result = _request("GET", "/health")
             return {
                 "jsonrpc": "2.0",
@@ -91,7 +99,7 @@ def handle_request(req: dict) -> dict:
                 },
             }
 
-        if tool_name == "interfer_models":
+        if tool_name == "alephforge_models":
             result = _request("GET", "/health")
             models = result.get("models", [])
             return {
@@ -107,7 +115,7 @@ def handle_request(req: dict) -> dict:
                 },
             }
 
-        if tool_name == "interfer_load":
+        if tool_name == "alephforge_load":
             model = tool_args.get("model", "")
             result = _request("POST", "/v1/models/load", {"model": model})
             return {

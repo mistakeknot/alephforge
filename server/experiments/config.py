@@ -5,13 +5,13 @@ or environment variables. Each experiment has an enabled flag and
 arbitrary parameters.
 
 Config file location (checked in order):
-  1. INTERFERE_EXPERIMENTS_CONFIG env var
+  1. ALEPHFORGE_EXPERIMENTS_CONFIG env var
   2. ./experiments.yaml (cwd)
   3. server/experiments/defaults.yaml (package default)
 
 Environment variable overrides:
-  INTERFERE_EXP_{NAME}_ENABLED=true|false
-  INTERFERE_EXP_{NAME}_{PARAM}=value
+  ALEPHFORGE_EXP_{NAME}_ENABLED=true|false
+  ALEPHFORGE_EXP_{NAME}_{PARAM}=value
 """
 
 from __future__ import annotations
@@ -46,8 +46,12 @@ def _parse_yaml(path: Path) -> dict[str, Any]:
 
 
 def _apply_env_overrides(configs: dict[str, ExperimentConfig]) -> None:
-    """Apply INTERFERE_EXP_* environment variable overrides."""
-    prefix = "INTERFERE_EXP_"
+    """Apply ALEPHFORGE_EXP_* environment variable overrides."""
+    for prefix in ("INTERFERE_EXP_", "ALEPHFORGE_EXP_"):
+        _apply_prefix(configs, prefix)
+
+
+def _apply_prefix(configs: dict[str, ExperimentConfig], prefix: str) -> None:
     for key, value in os.environ.items():
         if not key.startswith(prefix):
             continue
@@ -76,7 +80,7 @@ def load_experiment_configs(
     """
     # Find config file
     if config_path is None:
-        config_path = os.environ.get("INTERFERE_EXPERIMENTS_CONFIG")
+        config_path = os.environ.get("ALEPHFORGE_EXPERIMENTS_CONFIG", os.environ.get("INTERFERE_EXPERIMENTS_CONFIG"))
     if config_path is None:
         cwd_path = Path("experiments.yaml")
         if cwd_path.exists():

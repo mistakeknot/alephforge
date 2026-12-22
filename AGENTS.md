@@ -1,4 +1,4 @@
-# interfer — Development Guide
+# Alephforge — Development Guide
 
 Local MLX-LM inference server for Apple Silicon. Interverse companion plugin for Sylveste/Clavain.
 
@@ -30,10 +30,10 @@ Experiment Hooks (inside Metal subprocess):
 ## Server Startup
 
 ```bash
-cd interverse/interfer
-uv run python -m server              # starts on port 8421 (MLX inference)
-uv run python -m server --dry-run    # dry-run mode (fake tokens, no MLX)
-uv run python -m server --port 9000  # custom port
+cd interverse/interfer  # existing checkout path
+uv run python -m alephforge              # starts on port 8421 (MLX inference)
+uv run python -m alephforge --dry-run    # dry-run mode (fake tokens, no MLX)
+uv run python -m alephforge --port 9000  # custom port
 ```
 
 ## API
@@ -53,9 +53,9 @@ curl http://localhost:8421/v1/chat/completions \
 ## Clavain Integration
 
 Track B5 in `os/Clavain/config/routing.yaml`:
-- `mode: off` — no local routing
-- `mode: shadow` (current) — log what would route locally
-- `mode: enforce` — route eligible tasks to interfer
+- `mode: off` (default) — no local routing
+- `mode: shadow` — log what would route locally
+- `mode: enforce` — route eligible tasks to Alephforge
 
 Complexity-to-model mapping (MoE-first, updated 2026-04-05):
 - C1 (trivial) → `local:qwen3.5-9b-4bit` (~5GB, ~60-80 tok/s)
@@ -98,7 +98,7 @@ Each experiment is toggled via config and tracked through interlab campaigns.
 ## Testing
 
 ```bash
-cd interverse/interfer
+cd interverse/interfer  # existing checkout path
 uv run pytest tests/ -v
 ```
 
@@ -221,7 +221,7 @@ Flash-MoE layout (Qwen3.5-397B-A17B via flash-moe binary):
 **Recommended: Q3 GGUF experts + cache-io-split 4** (best speed/quality tradeoff):
 
 ```bash
-uv run python -m server \
+uv run python -m alephforge \
   --flashmoe-binary ~/projects/flash-moe/metal_infer/infer \
   --flashmoe-model ~/Models/flash_mlx_4bit \
   --flashmoe-q3-experts \

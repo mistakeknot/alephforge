@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""flux-local — run flux-review lens fleet against a local interfer server.
+"""flux-local — run flux-review lens fleet against a local Alephforge server.
 
 Usage:
     flux-local DIFF_FILE [--lens correctness,safety,quality] [--server http://localhost:8421]
@@ -15,7 +15,7 @@ Spike scope (step 1):
 - 3 lenses default (correctness, safety, quality). Add more via --lens.
 
 Doesn't depend on Claude Code or the Anthropic API. Runs entirely on the
-local interfer server (localhost:8421).
+local Alephforge server (localhost:8421).
 """
 
 from __future__ import annotations
@@ -171,11 +171,11 @@ async def run_lens(
         # prompt (scripts/lens-local/fd-quality.md) it now commits to output.
         # Step I, 2026-05-11.
         "temperature": 0.1,
-        "stream": True,  # interfer always streams; client-side SSE accumulation
+        "stream": True,  # Alephforge always streams; client-side SSE accumulation
     }
     t0 = time.monotonic()
     try:
-        # interfer's /v1/chat/completions always returns text/event-stream.
+        # Alephforge's /v1/chat/completions always returns text/event-stream.
         # Accumulate `delta.content` chunks; last chunk carries finish_reason
         # and (optionally) usage.
         chunks: list[str] = []
@@ -265,7 +265,7 @@ async def main_async(args: argparse.Namespace) -> int:
     # Warn (don't block) when sending the diff to a non-loopback server.
     # Local-inference flux-review is meant to keep the diff on the laptop;
     # an external server URL might be intentional (e.g., a trusted internal
-    # interfer host), but flag it so it's not accidental. Flagged by the
+    # Alephforge host), but flag it so it's not accidental. Flagged by the
     # safety lens on the 2026-05-10 spike.
     from urllib.parse import urlparse
 
@@ -342,7 +342,7 @@ def main() -> int:
     parser.add_argument(
         "--server",
         default="http://localhost:8421",
-        help="Interfer server base URL",
+        help="Alephforge server base URL",
     )
     parser.add_argument(
         "--model",
