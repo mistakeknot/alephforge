@@ -19,7 +19,7 @@ from .benchmark import print_summary, run_benchmark
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        prog="interfer-benchmark",
+        prog="alephforge-benchmark",
         description="Benchmark interfer inference pipeline",
     )
     parser.add_argument(

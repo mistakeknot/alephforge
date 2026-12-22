@@ -239,3 +239,14 @@ async def test_health_reports_degraded_status() -> None:
         data = resp.json()
         assert data["status"] == "degraded"
         assert data["restart_count"] == 5
+
+
+@pytest.mark.asyncio
+async def test_priority_aliases(client: httpx.AsyncClient) -> None:
+    body = {"model": "test-model", "messages": [{"role": "user", "content": "hi"}]}
+    for name in ("X-Alephforge-Priority", "X-Interfer-Priority", "X-Interfere-Priority"):
+        response = await client.post("/v1/chat/completions", json=body, headers={name: "invalid"})
+        assert response.status_code == 400
+    response = await client.post("/v1/chat/completions", json=body, headers={
+        "X-Alephforge-Priority": "5", "X-Interfer-Priority": "invalid"})
+    assert response.status_code == 200

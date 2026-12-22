@@ -1,5 +1,5 @@
-# Default experiment configuration for interfer.
-# Override per-experiment via INTERFERE_EXP_{NAME}_{PARAM} env vars.
+# Default experiment configuration for Alephforge.
+# Override per-experiment via ALEPHFORGE_EXP_{NAME}_{PARAM} env vars.
 # See server/experiments/config.py for loader details.
 
 experiments:

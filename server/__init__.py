@@ -1,1 +1,1 @@
-"""interfer: Local MLX-LM inference server."""
+"""Alephforge: Local MLX-LM inference server."""
